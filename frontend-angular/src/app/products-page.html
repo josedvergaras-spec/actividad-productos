@@ -1,0 +1,308 @@
+<div class="app-shell">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Inventario, inicio">
+      <span class="brand-mark" aria-hidden="true">i</span>
+      <span>inventario<span class="brand-period">.</span></span>
+    </a>
+    <div class="topbar-meta">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span>Panel de administración</span>
+    </div>
+  </header>
+
+  <main class="page-content">
+    <section class="page-heading" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">GESTIÓN DE CATÁLOGO</p>
+        <h1 id="page-title">Productos</h1>
+        <p class="page-description">Administra tus productos y mantén tu inventario al día.</p>
+      </div>
+      <button class="button button-primary" type="button" (click)="openNewProduct()">
+        <span class="button-plus" aria-hidden="true">+</span>
+        Nuevo producto
+      </button>
+    </section>
+
+    @if (feedback; as notice) {
+      <div
+        class="feedback"
+        [class.feedback-success]="notice.type === 'success'"
+        [class.feedback-error]="notice.type === 'error'"
+        [attr.role]="notice.type === 'error' ? 'alert' : 'status'"
+        aria-live="polite"
+      >
+        <span>{{ notice.text }}</span>
+        <button type="button" class="feedback-close" aria-label="Cerrar mensaje" (click)="dismissFeedback()">
+          &times;
+        </button>
+      </div>
+    }
+
+    <section class="summary-grid" aria-label="Resumen del inventario">
+      <article class="summary-card">
+        <div class="summary-top">
+          <span class="summary-label">Productos registrados</span>
+          <span class="summary-icon icon-blue" aria-hidden="true">P</span>
+        </div>
+        <strong class="summary-value">{{ products.length }}</strong>
+        <span class="summary-note">en tu catálogo</span>
+      </article>
+      <article class="summary-card">
+        <div class="summary-top">
+          <span class="summary-label">Unidades en stock</span>
+          <span class="summary-icon icon-green" aria-hidden="true">U</span>
+        </div>
+        <strong class="summary-value">{{ unitsInStock }}</strong>
+        <span class="summary-note">disponibles en inventario</span>
+      </article>
+      <article class="summary-card">
+        <div class="summary-top">
+          <span class="summary-label">Valor del inventario</span>
+          <span class="summary-icon icon-purple" aria-hidden="true">$</span>
+        </div>
+        <strong class="summary-value">{{ formatNumber(inventoryValue) }}</strong>
+        <span class="summary-note">precio por cantidad en stock</span>
+      </article>
+      <article class="summary-card">
+        <div class="summary-top">
+          <span class="summary-label">Stock bajo</span>
+          <span class="summary-icon icon-amber" aria-hidden="true">!</span>
+        </div>
+        <strong class="summary-value">{{ lowStockCount }}</strong>
+        <span class="summary-note">productos con 5 unidades o menos</span>
+      </article>
+    </section>
+
+    <section class="inventory-panel" aria-labelledby="inventory-title">
+      <div class="panel-heading">
+        <div>
+          <h2 id="inventory-title">Inventario</h2>
+          <p>Consulta, busca y actualiza tus productos.</p>
+        </div>
+        <span class="product-count">{{ filteredProducts.length }} resultados</span>
+      </div>
+
+      <div class="filters">
+        <label class="search-box">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <span class="visually-hidden">Buscar productos</span>
+          <input
+            type="search"
+            placeholder="Buscar por nombre, categoría..."
+            [(ngModel)]="searchTerm"
+            aria-label="Buscar por nombre, categoría o descripción"
+          >
+        </label>
+        <label class="category-filter">
+          <span class="visually-hidden">Filtrar por categoría</span>
+          <select [(ngModel)]="categoryFilter" aria-label="Filtrar por categoría">
+            <option value="all">Todas las categorías</option>
+            @for (category of categories; track category) {
+              <option [value]="category">{{ category }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Producto</th>
+              <th scope="col">Categoría</th>
+              <th scope="col">Precio</th>
+              <th scope="col">Stock</th>
+              <th scope="col">Estado</th>
+              <th scope="col"><span class="visually-hidden">Acciones</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (loading) {
+              <tr>
+                <td class="table-message" colspan="6">Cargando productos...</td>
+              </tr>
+            } @else {
+              @for (product of filteredProducts; track product.id) {
+                <tr>
+                  <td>
+                    <div class="product-name">{{ product.name }}</div>
+                    <div class="product-description">{{ product.description || 'Sin descripción' }}</div>
+                  </td>
+                  <td><span class="category-tag">{{ product.category }}</span></td>
+                  <td class="price-cell">{{ formatNumber(product.price) }}</td>
+                  <td>{{ product.stock }}</td>
+                  <td>
+                    <span
+                      class="stock-badge"
+                      [class.stock-low]="product.stock <= 5"
+                      [class.stock-ready]="product.stock > 5"
+                    >
+                      <span class="badge-dot" aria-hidden="true"></span>
+                      {{ product.stock <= 5 ? 'Stock bajo' : 'Disponible' }}
+                    </span>
+                  </td>
+                  <td>
+                    <div class="row-actions">
+                      <button
+                        class="icon-button"
+                        type="button"
+                        [attr.aria-label]="'Editar ' + product.name"
+                        title="Editar producto"
+                        (click)="editProduct(product)"
+                      >
+                        Editar
+                      </button>
+                      <button
+                        class="icon-button icon-button-danger"
+                        type="button"
+                        [attr.aria-label]="'Eliminar ' + product.name"
+                        title="Eliminar producto"
+                        (click)="deleteProduct(product)"
+                      >
+                        Eliminar
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td class="table-message" colspan="6">
+                    <strong>{{ products.length ? 'Sin resultados' : 'Aún no hay productos' }}</strong>
+                    <span>
+                      {{ products.length
+                        ? 'Prueba con otros términos o cambia el filtro.'
+                        : 'Agrega tu primer producto para comenzar a organizar el inventario.' }}
+                    </span>
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="panel-footer">
+        <span>Mostrando {{ filteredProducts.length }} de {{ products.length }} productos</span>
+        <span class="footer-indicator"><span class="status-dot" aria-hidden="true"></span> Inventario actualizado</span>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      <span>Gestión de inventario</span>
+      <span>Angular + Laravel</span>
+    </footer>
+  </main>
+
+  @if (showForm) {
+    <div class="modal-backdrop" (click)="closeForm()">
+      <section
+        class="product-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="form-title"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="modal-heading">
+          <div>
+            <p class="eyebrow">{{ editingId === null ? 'AÑADIR AL CATÁLOGO' : 'ACTUALIZAR CATÁLOGO' }}</p>
+            <h2 id="form-title">{{ editingId === null ? 'Nuevo producto' : 'Editar producto' }}</h2>
+          </div>
+          <button type="button" class="modal-close" aria-label="Cerrar formulario" (click)="closeForm()">
+            &times;
+          </button>
+        </div>
+
+        <form #productForm="ngForm" (ngSubmit)="saveProduct()" novalidate>
+          <label class="form-field">
+            <span>Nombre del producto <span class="required-mark">*</span></span>
+            <input
+              #nameField="ngModel"
+              [(ngModel)]="draft.name"
+              name="name"
+              type="text"
+              placeholder="Ej. Teclado mecánico"
+              required
+              maxlength="120"
+              autocomplete="off"
+            >
+            @if (nameField.invalid && (nameField.touched || productForm.submitted)) {
+              <small class="field-error">Ingresa un nombre de hasta 120 caracteres.</small>
+            }
+          </label>
+
+          <label class="form-field">
+            <span>Categoría <span class="required-mark">*</span></span>
+            <input
+              #categoryField="ngModel"
+              [(ngModel)]="draft.category"
+              name="category"
+              type="text"
+              placeholder="Ej. Accesorios"
+              required
+              maxlength="80"
+              autocomplete="off"
+            >
+            @if (categoryField.invalid && (categoryField.touched || productForm.submitted)) {
+              <small class="field-error">La categoría es obligatoria.</small>
+            }
+          </label>
+
+          <div class="form-row">
+            <label class="form-field">
+              <span>Precio <span class="required-mark">*</span></span>
+              <input
+                #priceField="ngModel"
+                [(ngModel)]="draft.price"
+                name="price"
+                type="number"
+                min="0"
+                max="99999999.99"
+                step="0.01"
+                required
+              >
+              @if (priceField.invalid && (priceField.touched || productForm.submitted)) {
+                <small class="field-error">Ingresa un precio válido.</small>
+              }
+            </label>
+            <label class="form-field">
+              <span>Unidades en stock <span class="required-mark">*</span></span>
+              <input
+                #stockField="ngModel"
+                [(ngModel)]="draft.stock"
+                name="stock"
+                type="number"
+                min="0"
+                max="9999999"
+                step="1"
+                pattern="^[0-9]+$"
+                required
+              >
+              @if (stockField.invalid && (stockField.touched || productForm.submitted)) {
+                <small class="field-error">Ingresa una cantidad entera igual o mayor a cero.</small>
+              }
+            </label>
+          </div>
+
+          <label class="form-field">
+            <span>Descripción <span class="optional-label">Opcional</span></span>
+            <textarea
+              [(ngModel)]="draft.description"
+              name="description"
+              rows="3"
+              maxlength="1000"
+              placeholder="Detalles para identificar el producto"
+            ></textarea>
+          </label>
+
+          <div class="form-actions">
+            <button class="button button-secondary" type="button" (click)="closeForm()" [disabled]="saving">
+              Cancelar
+            </button>
+            <button class="button button-primary" type="submit" [disabled]="saving || productForm.invalid">
+              {{ saving ? 'Guardando...' : editingId === null ? 'Guardar producto' : 'Guardar cambios' }}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  }
+</div>
